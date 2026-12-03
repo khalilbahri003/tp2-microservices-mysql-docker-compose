@@ -7,21 +7,21 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
       - ./sql/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h localhost -u root --silent"]
       interval: 5s
       timeout: 5s
       retries: 20
 
   customer-service:
     build: ./customer-service
-    ports: ["8081:8081"]
+    ports: ["127.0.0.1:8081:8081"]
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/customers_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_URL: jdbc:mysql://mysql:3306/customers_db?createDatabaseIfNotExist=true&serverTimezone=UTC
       DB_USERNAME: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
     depends_on:
@@ -30,12 +30,13 @@ services:
 
   account-service:
     build: ./account-service
-    ports: ["8082:8082"]
+    ports: ["127.0.0.1:8082:8082"]
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/accounts_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_URL: jdbc:mysql://mysql:3306/accounts_db?createDatabaseIfNotExist=true&serverTimezone=UTC
       DB_USERNAME: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
       CUSTOMER_SERVICE_URL: http://customer-service:8081
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
     depends_on:
       mysql:
         condition: service_healthy
@@ -44,13 +45,14 @@ services:
 
   transaction-service:
     build: ./transaction-service
-    ports: ["8083:8083"]
+    ports: ["127.0.0.1:8083:8083"]
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/transactions_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_URL: jdbc:mysql://mysql:3306/transactions_db?createDatabaseIfNotExist=true&serverTimezone=UTC
       DB_USERNAME: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
       ACCOUNT_SERVICE_URL: http://account-service:8082
       NOTIFICATION_SERVICE_URL: http://notification-service:8084
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
     depends_on:
       mysql:
         condition: service_healthy
@@ -61,9 +63,9 @@ services:
 
   notification-service:
     build: ./notification-service
-    ports: ["8084:8084"]
+    ports: ["127.0.0.1:8084:8084"]
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/notifications_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_URL: jdbc:mysql://mysql:3306/notifications_db?serverTimezone=UTC
       DB_USERNAME: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
     depends_on:

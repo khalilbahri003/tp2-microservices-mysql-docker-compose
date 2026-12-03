@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class ApiExceptionHandler {
     @ExceptionHandler(NotificationNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNotFound(NotificationNotFoundException exception) {
-        return error(HttpStatus.NOT_FOUND, exception.getMessage());
+        return error(HttpStatus.NOT_FOUND, "The requested notification was not found");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

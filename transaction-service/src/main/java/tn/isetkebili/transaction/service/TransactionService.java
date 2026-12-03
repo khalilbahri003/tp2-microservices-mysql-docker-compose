@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -34,6 +36,17 @@ public class TransactionService {
     }
 
     public Transaction transfer(TransferRequest request) {
+        return transfer(request, null);
+    }
+
+    public Transaction transfer(TransferRequest request, String idempotencyKey) {
+        String key = (idempotencyKey == null || idempotencyKey.isBlank()) ? null : idempotencyKey.trim();
+        if (key != null) {
+            var existing = repository.findByIdempotencyKey(key);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+        }
         if (request.sourceAccountId().equals(request.destinationAccountId())) {
             throw new ServiceException(HttpStatus.BAD_REQUEST, "Source and destination accounts must be different");
         }
@@ -44,8 +57,19 @@ public class TransactionService {
         AccountResponse source = requireActiveAccount(request.sourceAccountId());
         AccountResponse destination = requireActiveAccount(request.destinationAccountId());
 
-        Transaction transaction = repository.saveAndFlush(new Transaction(
-                request.sourceAccountId(), request.destinationAccountId(), request.amount()));
+        Transaction transaction = new Transaction(
+                request.sourceAccountId(), request.destinationAccountId(), request.amount());
+        transaction.setIdempotencyKey(key);
+        try {
+            transaction = repository.saveAndFlush(transaction);
+        } catch (DataIntegrityViolationException duplicate) {
+            // A concurrent retry with the same key already inserted the row: return it.
+            var existing = repository.findByIdempotencyKey(key);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+            throw duplicate;
+        }
         boolean debitSucceeded = false;
         boolean creditSucceeded = false;
         try {
@@ -83,7 +107,7 @@ public class TransactionService {
     }
 
     public List<Transaction> getAll() {
-        return repository.findAll(Sort.by(Sort.Direction.DESC, "transactionDate"));
+        return repository.findAll(PageRequest.of(0, 100, Sort.by(Sort.Direction.DESC, "transactionDate"))).getContent();
     }
 
     public Transaction getById(Long id) {
@@ -92,7 +116,7 @@ public class TransactionService {
     }
 
     public List<Transaction> getForAccount(Long accountId) {
-        return repository.findBySourceAccountIdOrDestinationAccountId(accountId, accountId);
+        return repository.findBySourceAccountIdOrDestinationAccountId(accountId, accountId, PageRequest.of(0, 100));
     }
 
     private AccountResponse requireActiveAccount(Long id) {
@@ -154,14 +178,9 @@ public class TransactionService {
 
     private String meaningfulMessage(Throwable failure) {
         if (failure instanceof RestClientResponseException responseException) {
-            String body = responseException.getResponseBodyAsString();
-            return body == null || body.isBlank()
-                    ? "Downstream request failed with HTTP " + responseException.getStatusCode().value()
-                    : "Downstream request failed with HTTP " + responseException.getStatusCode().value() + ": " + body;
+            return "Downstream request failed with HTTP " + responseException.getStatusCode().value();
         }
-        return failure.getMessage() == null || failure.getMessage().isBlank()
-                ? failure.getClass().getSimpleName()
-                : failure.getMessage();
+        return failure.getClass().getSimpleName();
     }
 
     private String truncate(String value, int maxLength) {

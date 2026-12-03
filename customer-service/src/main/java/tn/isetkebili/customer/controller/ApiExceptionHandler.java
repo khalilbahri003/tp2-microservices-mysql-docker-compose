@@ -21,7 +21,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(CustomerNotFoundException.class)
     public ResponseEntity<ApiError> handleNotFound(CustomerNotFoundException exception) {
-        return response(HttpStatus.NOT_FOUND, exception.getMessage());
+        return response(HttpStatus.NOT_FOUND, "The requested customer was not found");
     }
 
     @ExceptionHandler({DuplicateEmailException.class, DataIntegrityViolationException.class})
@@ -44,7 +44,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiError> handleConstraintViolation(ConstraintViolationException exception) {
-        return response(HttpStatus.BAD_REQUEST, exception.getMessage());
+        return response(HttpStatus.BAD_REQUEST, "Request validation failed");
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})

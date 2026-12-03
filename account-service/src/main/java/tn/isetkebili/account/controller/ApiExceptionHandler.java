@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 public class ApiExceptionHandler {
     @ExceptionHandler({AccountNotFoundException.class, CustomerNotFoundException.class})
     public ResponseEntity<ApiError> handleNotFound(RuntimeException exception, HttpServletRequest request) {
-        return error(HttpStatus.NOT_FOUND, exception.getMessage(), request);
+        return error(HttpStatus.NOT_FOUND, "The requested account or customer was not found", request);
     }
 
     @ExceptionHandler({AccountConflictException.class, DataIntegrityViolationException.class,
@@ -37,7 +37,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler(CustomerServiceUnavailableException.class)
     public ResponseEntity<ApiError> handleUnavailable(CustomerServiceUnavailableException exception,
                                                        HttpServletRequest request) {
-        return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), request);
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "Customer service is unavailable", request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -52,9 +52,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler({ConstraintViolationException.class, HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class, IllegalArgumentException.class})
     public ResponseEntity<ApiError> handleBadRequest(Exception exception, HttpServletRequest request) {
-        String message = exception instanceof HttpMessageNotReadableException
-                ? "Request body or parameter has an invalid format" : exception.getMessage();
-        return error(HttpStatus.BAD_REQUEST, message, request);
+        return error(HttpStatus.BAD_REQUEST, "Request body or parameter is invalid", request);
     }
 
     @ExceptionHandler(Exception.class)

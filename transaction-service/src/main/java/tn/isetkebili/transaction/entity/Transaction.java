@@ -38,6 +38,9 @@ public class Transaction {
     @Column(length = 1000)
     private String failureReason;
 
+    @Column(unique = true, length = 128)
+    private String idempotencyKey;
+
     protected Transaction() {
     }
 
@@ -62,6 +65,10 @@ public class Transaction {
     public LocalDateTime getTransactionDate() { return transactionDate; }
     public TransactionStatus getStatus() { return status; }
     public String getFailureReason() { return failureReason; }
+
+    public String getIdempotencyKey() { return idempotencyKey; }
+
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
 
     public void setStatus(TransactionStatus status) { this.status = status; }
     public void setFailureReason(String failureReason) { this.failureReason = failureReason; }

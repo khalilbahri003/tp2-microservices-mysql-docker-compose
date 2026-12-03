@@ -38,7 +38,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiError> handleConstraintViolation(ConstraintViolationException exception, HttpServletRequest request) {
-        return badRequest(exception.getMessage(), request);
+        return badRequest("Request validation failed", request);
     }
 
     @ExceptionHandler(Exception.class)

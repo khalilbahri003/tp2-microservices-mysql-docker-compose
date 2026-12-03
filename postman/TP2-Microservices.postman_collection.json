@@ -21,6 +21,10 @@
     {
       "key": "transactionId",
       "value": ""
+    },
+    {
+      "key": "internalApiToken",
+      "value": ""
     }
   ],
   "item": [
@@ -164,6 +168,11 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "tp2-demo-transfer-001",
+            "type": "text"
           }
         ],
         "url": {
@@ -335,6 +344,11 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "tp2-demo-transfer-002",
+            "type": "text"
           }
         ],
         "url": {

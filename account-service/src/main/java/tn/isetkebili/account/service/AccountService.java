@@ -1,5 +1,6 @@
 package tn.isetkebili.account.service;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.isetkebili.account.dto.CreateAccountRequest;
@@ -31,7 +32,7 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public List<Account> findAll() {
-        return accountRepository.findAll();
+        return accountRepository.findAll(PageRequest.of(0, 100)).getContent();
     }
 
     @Transactional(readOnly = true)

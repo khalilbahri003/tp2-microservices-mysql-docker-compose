@@ -9,7 +9,7 @@ mvn clean test
 mvn spring-boot:run
 ```
 
-Local MySQL defaults are `jdbc:mysql://localhost:3306/accounts_db`, username `root`, and a blank password. Override them with `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. The database URL enables schema creation if it does not exist. Hibernate schema management is set to `update`. Set `CUSTOMER_SERVICE_URL` to change the Customer Service base URL (default `http://localhost:8081`).
+The application requires the `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` environment variables: there are no built-in credentials. The database URL enables schema creation if it does not exist. Hibernate schema management is set to `update` (local educational default). Set `CUSTOMER_SERVICE_URL` to change the Customer Service base URL (default `http://localhost:8081`). The `/internal/**` endpoints require an `X-Internal-Token` header matching `INTERNAL_API_TOKEN` (set the same value on the Transaction Service); without it the service refuses to start.
 
 ## API
 
@@ -26,7 +26,9 @@ Invalid requests return `400`, missing accounts/customers return `404`, state/un
 
 ```bash
 docker build -t account-service .
-docker run --rm -p 8082:8082 \
-  -e DB_URL='jdbc:mysql://host.docker.internal:3306/accounts_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC' \
+docker run --rm -p 127.0.0.1:8082:8082 \
+  -e DB_URL='jdbc:mysql://host.docker.internal:3306/accounts_db?createDatabaseIfNotExist=true&serverTimezone=UTC' \
+  -e DB_USERNAME='<your-mysql-user>' -e DB_PASSWORD='<your-mysql-password>' \
+  -e INTERNAL_API_TOKEN='<shared-internal-token>' \
   -e CUSTOMER_SERVICE_URL='http://host.docker.internal:8081' account-service
 ```

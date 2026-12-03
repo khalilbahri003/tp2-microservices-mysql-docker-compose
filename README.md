@@ -19,7 +19,7 @@ Projet pédagogique Spring Boot / Java 17 / MySQL, composé de quatre projets Ma
 3. Ouvrir `http://localhost/phpmyadmin`, choisir l’onglet **SQL**, puis exécuter le contenu de `sql/init-databases.sql`. Le script crée les quatre bases séparées.
 4. Dans Eclipse : **File → Import… → Maven → Existing Maven Projects**. Choisir le dossier `TP2-Microservices` décompressé, vérifier que les quatre `pom.xml` apparaissent, puis **Finish**. Faire **Maven → Update Project…** si demandé.
 5. Utiliser un JDK 17+ : **Window → Preferences → Java → Installed JREs**. Vérifier que chaque projet compile avec ce JDK.
-6. Pour ce mode local, les réglages par défaut supposent l’utilisateur XAMPP `root` sans mot de passe. Si tu as défini un mot de passe, modifier `DB_PASSWORD` dans chaque fichier `application.properties`, ou définir les variables d’environnement `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` dans Run Configurations.
+6. En mode local, il n’y a plus d’identifiants par défaut : définir les variables d’environnement `DB_URL`, `DB_USERNAME` et `DB_PASSWORD` dans les Run Configurations d’Eclipse (ou dans chaque `application.properties`). Pour Account Service et Transaction Service, définir également `INTERNAL_API_TOKEN` aux deux endroits (même valeur), sinon ils refusent de démarrer.
 7. Démarrer dans cet ordre, via la classe `*Application.java` → **Run As → Java Application** : Customer, Account, Notification, puis Transaction. Chaque projet est lancé sur son port dédié.
 
 Si Eclipse ou XAMPP occupe déjà le port d’un service, arrêter l’application en conflit ou changer le port `server.port` correspondant.
@@ -31,13 +31,15 @@ Prérequis : Docker Desktop (ou moteur Docker) avec Compose V2 démarré. Si XAM
 À la racine du projet :
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # puis renseigner MYSQL_ROOT_PASSWORD et INTERNAL_API_TOKEN dans .env
 docker compose up --build -d
 docker compose ps
 docker compose logs -f
 ```
 
-Les tables sont créées au démarrage par Hibernate. Les quatre bases sont créées par le script SQL au premier démarrage du volume MySQL. Les API sont disponibles sur `http://localhost:8081` à `:8084`.
+Avant le premier `docker compose up`, éditer `.env` : renseigner un `MYSQL_ROOT_PASSWORD` fort et unique et un `INTERNAL_API_TOKEN` aléatoire (par ex. `openssl rand -hex 32`), partagé entre Account Service et Transaction Service. Sans eux, Compose refuse de démarrer avec un message clair : il n’existe plus de mot de passe par défaut utilisable.
+
+Les ports publiés sont liés à `127.0.0.1` uniquement (MySQL `3306`, services `8081`–`8084`) : rien n’est exposé sur le réseau local ou Internet. Les tables sont créées au démarrage par Hibernate. Les quatre bases sont créées par le script SQL au premier démarrage du volume MySQL. Les API sont disponibles sur `http://localhost:8081` à `:8084`.
 
 Arrêt en conservant les données :
 
@@ -59,13 +61,13 @@ Pour examiner les bases via phpMyAdmin de XAMPP avec le Compose MySQL, il faut c
 | Account | `POST /api/accounts`, `GET /api/accounts`, `GET /api/accounts/{id}` | créer / lister / consulter un compte |
 | Account | `GET /api/accounts/customer/{customerId}` | comptes du client |
 | Account | `PATCH /api/accounts/{id}/status?status=BLOCKED` | changer le statut |
-| Account (interne, démo) | `POST /internal/accounts/{id}/debit` ou `/credit` | mouvement appelé par Transaction Service |
-| Transaction | `POST /api/transactions/transfer` | effectuer un virement |
+| Account (interne, protégé) | `POST /internal/accounts/{id}/debit` ou `/credit` | mouvement appelé par Transaction Service ; en-tête `X-Internal-Token` requis |
+| Transaction | `POST /api/transactions/transfer` | effectuer un virement (en-tête optionnel `Idempotency-Key` : un rejeu avec la même clé renvoie la transaction existante) |
 | Transaction | `GET /api/transactions`, `GET /api/transactions/{id}`, `GET /api/transactions/account/{accountId}` | historique |
 | Notification | `POST /api/notifications`, `GET /api/notifications`, `GET /api/notifications/{id}` | créer / consulter |
 | Notification | `GET /api/notifications/customer/{customerId}` | notifications d’un client |
 
-Les opérations de débit/crédit sont exposées pour l’exercice sans authentification. Elles ne doivent pas être exposées ainsi en production.
+Les opérations de débit/crédit internes exigent un en-tête `X-Internal-Token` partagé (`INTERNAL_API_TOKEN`), aussi bien en Compose qu’en mode Eclipse. Les endpoints publics `/api/**` restent sans authentification par choix pédagogique : ce projet ne doit pas être exposé en production tel quel.
 
 ## Scénario TP2 avec Postman
 
@@ -78,6 +80,13 @@ Un scénario `curl` automatisé est disponible via `bash scripts/test-scenario.s
 Les services communiquent en HTTP REST. En local, les URLs sont `localhost`; dans Compose, les noms DNS sont `customer-service`, `account-service` et `notification-service`. Chaque service manipule uniquement sa base.
 
 Le virement touche plusieurs bases et n’est pas atomique comme une transaction SQL locale. Le service enregistre l’opération, demande le débit puis le crédit et tente une compensation en re-créditant la source si le crédit destination échoue. C’est une Saga simplifiée, pas une garantie de transaction bancaire stricte. Le stockage durable des événements/outbox, les clés d’idempotence, les retries, la réconciliation et Kafka seraient nécessaires pour améliorer la robustesse. L’envoi de notification est best-effort après confirmation : son indisponibilité ne doit pas annuler un virement déjà terminé.
+
+## Sécurité et limites connues
+
+- Aucun identifiant par défaut : `DB_USERNAME`/`DB_PASSWORD`, `MYSQL_ROOT_PASSWORD` et `INTERNAL_API_TOKEN` sont obligatoires ; `.env.example` contient des valeurs vides.
+- Les ports Docker sont liés à `127.0.0.1` ; les images tournent avec un utilisateur non-root ; les listes sont limitées à 100 éléments ; les erreurs renvoyées au client sont génériques ; les appels entre services ont des délais (3 s / 5 s).
+- Les endpoints `/internal/**` de l’Account Service vérifient `X-Internal-Token` (comparaison en temps constant) et refusent tout appel sans jeton valide.
+- Limites assumées pour ce TP2 : pas d’authentification sur les endpoints publics `/api/**` (Spring Security/JWT à ajouter pour un usage réel), `ddl-auto=update` en local pour la création des tables, un seul mot de passe MySQL partagé par les services, et le virement reste une Saga non atomique (outbox/Kafka hors périmètre, voir `REPONSES_TP2.md`).
 
 ## Tests et preuves
 

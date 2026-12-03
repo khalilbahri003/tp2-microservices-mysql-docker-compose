@@ -3,6 +3,7 @@ package tn.isetkebili.customer.service;
 import java.util.List;
 import java.util.Locale;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.isetkebili.customer.dto.CustomerRequest;
@@ -23,7 +24,7 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public List<Customer> findAll() {
-        return customerRepository.findAll();
+        return customerRepository.findAll(PageRequest.of(0, 100)).getContent();
     }
 
     @Transactional(readOnly = true)

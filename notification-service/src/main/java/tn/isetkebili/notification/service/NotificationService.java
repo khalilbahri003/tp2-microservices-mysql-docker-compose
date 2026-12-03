@@ -1,6 +1,7 @@
 package tn.isetkebili.notification.service;
 
 import java.util.List;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.isetkebili.notification.dto.CreateNotificationRequest;
@@ -25,7 +26,7 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public List<Notification> findAll() {
-        return notificationRepository.findAllByOrderByCreatedAtDesc();
+        return notificationRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, 100));
     }
 
     @Transactional(readOnly = true)

@@ -8,10 +8,10 @@ Standalone Spring Boot 3.4.5 / Java 17 REST microservice using Spring Data JPA a
 2. In Eclipse, choose **File → Import → Maven → Existing Maven Projects**, select this `customer-service` directory, and finish the import. Ensure the project JRE is Java 17 or newer.
 3. Run `tn.isetkebili.customer.CustomerServiceApplication` as a Java application. The REST API listens on `http://localhost:8081`.
 
-The default local database settings are `localhost:3306`, database `customers_db`, username `root`, and a blank password. Override them with `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`, for example:
+The application requires the `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` environment variables: there are no built-in credentials. For example:
 
 ```bash
-DB_URL='jdbc:mysql://localhost:3306/customers_db' DB_USERNAME=root DB_PASSWORD=secret mvn spring-boot:run
+DB_URL='jdbc:mysql://localhost:3306/customers_db' DB_USERNAME='<your-mysql-user>' DB_PASSWORD='<your-mysql-password>' mvn spring-boot:run
 ```
 
 The application also reads the standard Spring datasource properties. Hibernate uses `ddl-auto=update`; the MySQL driver is `com.mysql.cj.jdbc.Driver`.
@@ -24,7 +24,7 @@ From this directory, run:
 docker compose up --build
 ```
 
-Compose starts MySQL 8 and the service, exposing MySQL on port `3306` and the API on port `8081`. The Compose database uses a local development root password (`CHANGE_ME_STRONG_PASSWORD`); change it before using this setup beyond development. To stop the stack, run `docker compose down` (add `-v` to also delete the database volume).
+From the project root, Compose starts MySQL 8 and the service, binding MySQL (`3306`) and the API (`8081`) to `127.0.0.1` only. Set a strong, unique `MYSQL_ROOT_PASSWORD` in `.env` before starting: there is no usable default password. To stop the stack, run `docker compose down` (add `-v` to also delete the database volume).
 
 ## REST API
 
