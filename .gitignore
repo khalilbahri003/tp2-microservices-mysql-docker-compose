@@ -1,0 +1,13 @@
+**/target/
+**/.settings/
+**/.classpath
+**/.project
+.env
+*.log
+.DS_Store
+*.env
+!*.env.example
+**/*.log
+captures/*.png
+captures/*.jpg
+captures/*.jpeg

@@ -1,0 +1,376 @@
+{
+  "info": {
+    "_postman_id": "d942739f-521b-4ed8-a88d-8e13a91b0142",
+    "name": "TP2 - Microservices bancaires (MySQL)",
+    "description": "Scénario de bout en bout: client, deux comptes, virement, historique, notifications et refus pour solde insuffisant. Exécuter dans l’ordre. Les services doivent être disponibles sur les ports 8081-8084.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "customerId",
+      "value": ""
+    },
+    {
+      "key": "sourceAccountId",
+      "value": ""
+    },
+    {
+      "key": "destinationAccountId",
+      "value": ""
+    },
+    {
+      "key": "transactionId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1 - Créer client",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8081/api/customers",
+          "host": [
+            "localhost"
+          ],
+          "port": "8081",
+          "protocol": "http",
+          "path": [
+            "api",
+            "customers"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"TP2\",\n  \"lastName\": \"Test\",\n  \"email\": \"tp2-{{$timestamp}}@example.com\",\n  \"phone\": \"22123456\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Client créé\", function(){ pm.response.to.have.status(201); pm.collectionVariables.set(\"customerId\", pm.response.json().id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 - Créer compte source (1000)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8082/api/accounts",
+          "host": [
+            "localhost"
+          ],
+          "port": "8082",
+          "protocol": "http",
+          "path": [
+            "api",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountNumber\": \"TP2-SRC-{{$timestamp}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"balance\": 1000\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Compte source créé\", function(){ pm.response.to.have.status(201); pm.collectionVariables.set(\"sourceAccountId\", pm.response.json().id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 - Créer compte destination (200)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8082/api/accounts",
+          "host": [
+            "localhost"
+          ],
+          "port": "8082",
+          "protocol": "http",
+          "path": [
+            "api",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountNumber\": \"TP2-DEST-{{$timestamp}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"balance\": 200\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Compte destination créé\", function(){ pm.response.to.have.status(201); pm.collectionVariables.set(\"destinationAccountId\", pm.response.json().id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 - Virement 250",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8083/api/transactions/transfer",
+          "host": [
+            "localhost"
+          ],
+          "port": "8083",
+          "protocol": "http",
+          "path": [
+            "api",
+            "transactions",
+            "transfer"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sourceAccountId\": \"{{sourceAccountId}}\",\n  \"destinationAccountId\": \"{{destinationAccountId}}\",\n  \"amount\": 250\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Virement terminé\", function(){ pm.expect(pm.response.code).to.be.oneOf([200,201]); pm.expect(pm.response.json().status).to.eql(\"COMPLETED\"); pm.collectionVariables.set(\"transactionId\",pm.response.json().id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 - Vérifier compte source (750)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8082/api/accounts/{{sourceAccountId}}",
+          "host": [
+            "localhost"
+          ],
+          "port": "8082",
+          "protocol": "http",
+          "path": [
+            "api",
+            "accounts",
+            "{{sourceAccountId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Solde source = 750\", function(){ pm.response.to.have.status(200); pm.expect(Number(pm.response.json().balance)).to.eql(750); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 - Vérifier compte destination (450)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8082/api/accounts/{{destinationAccountId}}",
+          "host": [
+            "localhost"
+          ],
+          "port": "8082",
+          "protocol": "http",
+          "path": [
+            "api",
+            "accounts",
+            "{{destinationAccountId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Solde destination = 450\", function(){ pm.response.to.have.status(200); pm.expect(Number(pm.response.json().balance)).to.eql(450); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 - Historique du compte",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8083/api/transactions/account/{{sourceAccountId}}",
+          "host": [
+            "localhost"
+          ],
+          "port": "8083",
+          "protocol": "http",
+          "path": [
+            "api",
+            "transactions",
+            "account",
+            "{{sourceAccountId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Historique contient un virement\", function(){ pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an(\"array\").that.is.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 - Notifications du client",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8084/api/notifications/customer/{{customerId}}",
+          "host": [
+            "localhost"
+          ],
+          "port": "8084",
+          "protocol": "http",
+          "path": [
+            "api",
+            "notifications",
+            "customer",
+            "{{customerId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Notifications enregistrées\", function(){ pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an(\"array\").that.is.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9 - Refuser virement insuffisant",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8083/api/transactions/transfer",
+          "host": [
+            "localhost"
+          ],
+          "port": "8083",
+          "protocol": "http",
+          "path": [
+            "api",
+            "transactions",
+            "transfer"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sourceAccountId\": \"{{sourceAccountId}}\",\n  \"destinationAccountId\": \"{{destinationAccountId}}\",\n  \"amount\": 10000\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Virement refusé (solde insuffisant)\", function(){ pm.expect(pm.response.code).to.be.oneOf([400,409,422]); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
